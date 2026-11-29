@@ -1,0 +1,94 @@
+local TARGET_SCALE = 1.04
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+local JOHN_DOE_KEYWORDS = {
+	"johndoe",
+	"john doe"
+}
+
+local EXCLUDED_SKINS = {
+	"aberrant"
+}
+
+local function hasExcludedSkin(text)
+	if not text then return false end
+	local lowerText = string.lower(tostring(text))
+	for _, excluded in ipairs(EXCLUDED_SKINS) do
+		if string.find(lowerText, excluded) then
+			return true
+		end
+	end
+	return false
+end
+
+local function shouldResizeJohnDoe(character)
+	if not character then return false end
+
+	local skinAttr = character:GetAttribute("Skin")
+		or character:GetAttribute("SkinName")
+		or LocalPlayer:GetAttribute("Skin")
+		or LocalPlayer:GetAttribute("EquippedSkin")
+
+	if hasExcludedSkin(skinAttr) or hasExcludedSkin(character.Name) then
+		return false
+	end
+
+	for _, descendant in ipairs(character:GetDescendants()) do
+		if hasExcludedSkin(descendant.Name) then
+			return false
+		end
+	end
+
+	local killerAttr = character:GetAttribute("Killer")
+		or character:GetAttribute("CharacterName")
+		or LocalPlayer:GetAttribute("Killer")
+
+	if killerAttr then
+		local lowerKiller = string.lower(tostring(killerAttr))
+		if hasExcludedSkin(lowerKiller) then return false end
+		for _, keyword in ipairs(JOHN_DOE_KEYWORDS) do
+			if string.find(lowerKiller, keyword) then
+				return true
+			end
+		end
+	end
+
+	local lowerCharName = string.lower(character.Name)
+	for _, keyword in ipairs(JOHN_DOE_KEYWORDS) do
+		if string.find(lowerCharName, keyword) then
+			return true
+		end
+	end
+
+	return false
+end
+
+local function applyClassicSize(character)
+	local humanoid = character:WaitForChild("Humanoid", 5)
+	if not humanoid then return end
+
+	task.wait(0.35)
+
+	if not shouldResizeJohnDoe(character) then return end
+
+	if math.abs(character:GetScale() - TARGET_SCALE) > 0.01 then
+		character:ScaleTo(TARGET_SCALE)
+	end
+end
+
+local function onCharacterAdded(character)
+	applyClassicSize(character)
+
+	character.ChildAdded:Connect(function(child)
+		if hasExcludedSkin(child.Name) then return end
+		applyClassicSize(character)
+	end)
+end
+
+if LocalPlayer.Character then
+	onCharacterAdded(LocalPlayer.Character)
+end
+
+LocalPlayer.CharacterAdded:Connect(onCharacterAdded)
